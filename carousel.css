@@ -1,0 +1,22 @@
+.carousel-container::before,
+.carousel-container::after {
+    width: 120px;
+}
+
+.carousel-container::before {
+    background:
+        linear-gradient(
+            90deg,
+            var(--bg-primary) 15%,
+            rgba(0,0,0,0)
+        );
+}
+
+.carousel-container::after {
+    background:
+        linear-gradient(
+            -90deg,
+            var(--bg-primary) 15%,
+            rgba(0,0,0,0)
+        );
+}

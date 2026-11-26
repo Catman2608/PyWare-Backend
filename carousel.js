@@ -3,21 +3,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     containers.forEach(container => {
         const track = container.querySelector(".carousel-track");
-
         if (!track) return;
 
         let position = 0;
 
-        // Pixels per second
-        let speed = 40;
+        const START_SPEED = 100;      // px/sec
+        const STOP_AFTER = 60;       // seconds — carousel fully stops here
+        const DECAY_POWER = 2;       // 1 = linear, 2 = quadratic ease-out, 3 = sharper
 
-        // How quickly the carousel slows down.
-        // Higher = stops faster.
-        const deceleration = 6;
-
+        let elapsed = 0;             // seconds of active animation
         let lastTime = performance.now();
-        let animationFrame;
-
         let paused = false;
         let stopped = false;
 
@@ -26,25 +21,26 @@ document.addEventListener("DOMContentLoaded", () => {
             lastTime = currentTime;
 
             if (!paused && !stopped) {
-                // Move the carousel
+                elapsed += deltaTime;
+
+                // Progress from 0 → 1 over STOP_AFTER seconds
+                const progress = Math.min(elapsed / STOP_AFTER, 1);
+
+                // Velocity at this moment (quadratic decay to 0)
+                const speed = START_SPEED * Math.pow(1 - progress, DECAY_POWER);
+
                 position -= speed * deltaTime;
-
-                // Gradually reduce speed
-                speed = Math.max(0, speed - deceleration * deltaTime);
-
                 track.style.transform = `translate3d(${position}px, 0, 0)`;
 
-                // Stop once the speed reaches zero
-                if (speed <= 0) {
-                    speed = 0;
+                if (progress >= 1) {
                     stopped = true;
                 }
             }
 
-            animationFrame = requestAnimationFrame(animate);
+            requestAnimationFrame(animate);
         }
 
-        // Pause while hovering
+        // Pause while hovering (does NOT consume the 60s budget)
         container.addEventListener("mouseenter", () => {
             paused = true;
         });
@@ -54,6 +50,6 @@ document.addEventListener("DOMContentLoaded", () => {
             lastTime = performance.now();
         });
 
-        animationFrame = requestAnimationFrame(animate);
+        requestAnimationFrame(animate);
     });
 });
