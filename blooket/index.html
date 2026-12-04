@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text → CSV · quiz converter</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+        }
+        body {
+            background: #f3f5f9;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+        .card {
+            background: white;
+            border-radius: 2rem;
+            box-shadow: 0 20px 35px -8px rgba(0, 20, 30, 0.25);
+            padding: 2rem 2rem 2rem 2rem;
+            width: 100%;
+            max-width: 1300px;
+        }
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: #0b2b3c;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 1.5rem;
+            border-left: 7px solid #0077b6;
+            padding-left: 1.2rem;
+        }
+        h1 span {
+            background: #e9f2f8;
+            color: #1e5b7c;
+            font-size: 1rem;
+            font-weight: 400;
+            padding: 4px 12px;
+            border-radius: 40px;
+            margin-left: 10px;
+        }
+        .split-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+            align-items: stretch;
+        }
+        .left, .right {
+            flex: 1 1 400px;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.7rem;
+            padding: 0 4px;
+        }
+        .panel-header label {
+            font-weight: 600;
+            color: #1b4a64;
+            letter-spacing: 0.3px;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .panel-header label i {
+            font-style: normal;
+            font-size: 1.2rem;
+        }
+        .badge {
+            background: #dbeafe;
+            color: #1e4a6b;
+            padding: 0.2rem 0.8rem;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        textarea {
+            width: 100%;
+            padding: 1.2rem 1.2rem;
+            border: 2px solid #d7e2eb;
+            border-radius: 28px;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            resize: vertical;
+            background: #ffffff;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            transition: 0.2s;
+            flex: 1;
+            min-height: 400px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.02);
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #0077b6;
+            box-shadow: 0 0 0 5px rgba(0, 119, 182, 0.12);
+        }
+        #output-area {
+            background: #f9fcff;
+            border-color: #b8d4e8;
+            color: #0b2b3c;
+        }
+        .action-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-top: 1.8rem;
+            justify-content: center;
+        }
+        .btn {
+            border: none;
+            background: white;
+            padding: 0.85rem 2rem;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 1rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border: 1.5px solid transparent;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02);
+        }
+        .btn-primary {
+            background: #0b3a4f;
+            color: white;
+            box-shadow: 0 8px 18px -6px rgba(8, 58, 78, 0.4);
+            border-color: #0b3a4f;
+        }
+        .btn-primary:hover {
+            background: #124e68;
+            transform: translateY(-2px);
+            box-shadow: 0 14px 22px -8px #0b3a4f70;
+        }
+        .btn-secondary {
+            background: white;
+            border: 1.5px solid #cbdbe8;
+            color: #1f4b66;
+        }
+        .btn-secondary:hover {
+            background: #eef5fa;
+            border-color: #8fb8d4;
+        }
+        .btn:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        .btn-copy {
+            background: #e3f0f9;
+            border: 1.5px solid #b8d4e8;
+            color: #0b3a4f;
+        }
+        .btn-copy:hover {
+            background: #d0e6f5;
+        }
+        .status-msg {
+            margin-top: 1.2rem;
+            font-size: 0.9rem;
+            color: #3b6e8f;
+            text-align: center;
+            min-height: 1.8rem;
+            font-weight: 500;
+            background: #e9f2f8;
+            padding: 0.4rem 1rem;
+            border-radius: 40px;
+            display: inline-block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .hint {
+            font-size: 0.8rem;
+            color: #6d8ea5;
+            margin-top: 0.4rem;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .hint code {
+            background: #eef3f8;
+            padding: 0.15rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+        }
+        .separator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: #b0c9db;
+            font-weight: 300;
+        }
+        @media (max-width: 800px) {
+            .card { padding: 1.5rem; }
+            h1 { font-size: 1.4rem; flex-wrap: wrap; }
+            textarea { min-height: 250px; }
+            .separator { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>
+        📋 Text to CSV
+        <span>quiz converter</span>
+    </h1>
+    <div class="split-panel">
+        <!-- LEFT: raw text input -->
+        <div class="left">
+            <div class="panel-header">
+                <label><i>📄</i> Raw text (7 lines / question)</label>
+                <span class="badge">input</span>
+            </div>
+            <textarea id="input-area" placeholder="Paste or type questions here...&#10;Each question uses exactly 7 lines:&#10;1. Question text&#10;2. Answer 1&#10;3. Answer 2&#10;4. Answer 3 (optional)&#10;5. Answer 4 (optional)&#10;6. Time limit&#10;7. Correct answer(s)&#10;&#10;Blank lines are ignored."></textarea>
+            <div class="hint">
+                <code>7 lines = 1 question</code>
+                <code>\\ = empty</code>
+            </div>
+        </div>
+
+        <!-- simple vertical separator (visual only) -->
+        <div class="separator">→</div>
+
+        <!-- RIGHT: CSV output -->
+        <div class="right">
+            <div class="panel-header">
+                <label><i>🧾</i> CSV output</label>
+                <span class="badge">preview</span>
+            </div>
+            <textarea id="output-area" readonly placeholder="CSV will appear here after clicking Generate..."></textarea>
+            <div class="hint">
+                <code>UTF-8</code>
+                <code>QUOTE_MINIMAL</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- action row -->
+    <div class="action-buttons">
+        <button class="btn btn-primary" id="generate-btn">
+            ⚡ Generate CSV
+        </button>
+        <button class="btn btn-secondary" id="sample-btn">
+            📋 Load sample
+        </button>
+        <button class="btn btn-copy" id="copy-btn">
+            📋 Copy CSV
+        </button>
+        <button class="btn btn-secondary" id="clear-btn">
+            🧹 Clear all
+        </button>
+    </div>
+    <div id="status" class="status-msg" style="text-align: center;"></div>
+</div>
+
+<script>
+    (function() {
+        // ----- DOM refs -----
+        const inputArea = document.getElementById('input-area');
+        const outputArea = document.getElementById('output-area');
+        const generateBtn = document.getElementById('generate-btn');
+        const sampleBtn = document.getElementById('sample-btn');
+        const copyBtn = document.getElementById('copy-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const statusDiv = document.getElementById('status');
+
+        // ----- constants (match python logic) -----
+        const LINES_PER_QUESTION = 7;
+
+        // header definitions — exactly as python
+        const headerBlank = ['', '', '', '', '', '', '', ''];  // 8 empty cells
+        const headerRow = [
+            'Question #', 'Question Text', 'Answer 1', 'Answer 2',
+            'Answer 3 \n(Optional)', 'Answer 4 \n(Optional)',
+            'Time Limit (sec) \n(Max: 300 Seconds)',
+            'Correct Answer(s) \n(Only Include Answer #)'
+        ];
+
+        // ----- helper: clean cell (exactly like python: if value is '\\' or '\\\\' → '' ) -----
+        function cleanCell(value) {
+            if (value === '\\' || value === '\\\\') {
+                return '';
+            }
+            return value;
+        }
+
+        // (python also had fix_grammar but it replaced zero-width space with empty – basically no-op for normal text;
+        // we keep a similar function just in case, but it doesn't change anything meaningful)
+        function fixGrammar(value) {
+            // python: value.replace("", "") → removes zero-width space? Not needed, but keep for fidelity
+            // note: "" is zero width space? Actually the string is invisible. We'll do the same.
+            // In python: value.replace("", "") replaces ZERO WIDTH SPACE? Wait the original string is "" (empty)
+            // Actually in the provided python: fixed_value = value.replace("", "") — the first argument is empty string?
+            // That would be a no-op? But looking carefully: it's "" (zero width space? maybe miswritten)
+            // I'll keep identical: replace zero-width space char (U+200B) with nothing, just like python probably meant.
+            // But to be safe, just do nothing? Actually original python uses `value.replace("", "")` — the first string
+            // is an empty string? If it's empty string, replace does nothing. Let's replicate exactly:
+            // But in the python snippet it's written as value.replace("", "") — that's two empty strings? Likely a typo.
+            // Most probably it's replacing a zero-width space? I'll use U+200B just in case, but it won't hurt.
+            // Actually the python code: `fixed_value = value.replace("", "")` — the first literal is "", the second is "".
+            // In Python, replace("", "") does nothing because an empty substring occurs everywhere but replacement is same length.
+            // So I'll just return value without changes.
+            return value;
+        }
+
+        // ----- core: text to CSV (string) exactly ported from python -----
+        function textToCsv(inputText) {
+            // 1. split into lines, strip each, remove blank lines (exactly like python: line.strip() != '')
+            const rawLines = inputText.split(/\r?\n/);
+            const lines = rawLines
+                .map(line => line.trim())                // strip whitespace
+                .filter(line => line !== '');            // ignore empty lines
+
+            // 2. group into questions: chunk into groups of 7
+            const questions = [];
+            for (let i = 0; i < lines.length; i += LINES_PER_QUESTION) {
+                const chunk = lines.slice(i, i + LINES_PER_QUESTION);
+                questions.push(chunk);
+            }
+
+            if (questions.length === 0) {
+                return { csv: '', questionCount: 0 };
+            }
+
+            // 3. build CSV rows (using proper quoting, matching python's QUOTE_MINIMAL)
+            const rows = [];
+
+            // header blank row: 8 empty fields
+            rows.push(headerBlank.map(() => ''));        // ensure 8 empty strings
+
+            // header row
+            rows.push(headerRow.map(cell => cell));
+
+            // process each question
+            for (let idx = 0; idx < questions.length; idx++) {
+                const q = questions[idx];
+                const questionNumber = idx + 1;
+
+                if (q.length < LINES_PER_QUESTION) {
+                    // python prints warning and skips incomplete; we'll just skip adding row
+                    console.warn(`Skipping incomplete question ${questionNumber}: got ${q.length} lines`);
+                    continue;
+                }
+
+                const questionText = q[0];
+                const a1 = q[1];
+                const a2 = q[2];
+                const a3 = q[3];
+                const a4 = q[4];
+                const timeLimit = q[5];
+                const correct = q[6];
+
+                // apply cleanCell and fixGrammar (fixGrammar does nothing essentially, but keep order)
+                const cleanedA1 = cleanCell(fixGrammar(a1));
+                const cleanedA2 = cleanCell(fixGrammar(a2));
+                const cleanedA3 = cleanCell(fixGrammar(a3));
+                const cleanedA4 = cleanCell(fixGrammar(a4));
+
+                rows.push([
+                    questionNumber,
+                    questionText,
+                    cleanedA1,
+                    cleanedA2,
+                    cleanedA3,
+                    cleanedA4,
+                    timeLimit,
+                    correct
+                ]);
+            }
+
+            // 4. serialize to CSV with minimal quoting (QUOTE_MINIMAL)
+            const csvString = rows.map(row => {
+                return row.map(cell => {
+                    // convert to string (if not already)
+                    let val = (cell === null || cell === undefined) ? '' : String(cell);
+                    // QUOTE_MINIMAL: quote only if cell contains comma, doublequote, newline, or carriage return
+                    if (val.includes(',') || val.includes('"') || val.includes('\n') || val.includes('\r')) {
+                        // escape double quotes by doubling them, wrap whole cell in double quotes
+                        return '"' + val.replace(/"/g, '""') + '"';
+                    }
+                    return val;
+                }).join(',');
+            }).join('\n');
+
+            return { csv: csvString, questionCount: questions.length };
+        }
+
+        // ----- UI functions -----
+        function generateCSV() {
+            const rawText = inputArea.value;
+            if (!rawText.trim()) {
+                statusDiv.textContent = '⚠️ Input is empty. Please paste some text.';
+                outputArea.value = '';
+                return;
+            }
+
+            const { csv, questionCount } = textToCsv(rawText);
+            outputArea.value = csv;
+
+            if (questionCount === 0) {
+                statusDiv.textContent = '⚠️ No valid question blocks found (need 7 lines per question).';
+            } else {
+                // count how many complete questions were actually written
+                const lineCount = csv.split('\n').length;
+                // subtract 2 header rows (blank + header), each incomplete gets skipped
+                const dataRows = lineCount - 2;
+                statusDiv.textContent = `✅ Generated CSV with ${dataRows} question(s). (${questionCount} blocks detected)`;
+            }
+        }
+
+        // sample data (exactly 7 lines per question, no blank lines)
+        function loadSample() {
+            const sampleText = 
+`What is the capital of France?
+Paris
+Lyon
+Marseille
+\\
+30
+1
+
+Which planet is known as the Red Planet?
+Mars
+Venus
+Jupiter
+\\
+45
+1
+
+Who wrote "1984"?
+George Orwell
+Aldous Huxley
+Ray Bradbury
+\\
+60
+1`;
+            inputArea.value = sampleText;
+            statusDiv.textContent = '📋 Sample loaded. Click "Generate CSV".';
+            outputArea.value = '';
+        }
+
+        // copy CSV to clipboard
+        async function copyCSV() {
+            const csv = outputArea.value;
+            if (!csv) {
+                statusDiv.textContent = '⚠️ Nothing to copy. Generate CSV first.';
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(csv);
+                statusDiv.textContent = '📋 CSV copied to clipboard!';
+            } catch (err) {
+                // fallback
+                outputArea.select();
+                document.execCommand('copy');
+                statusDiv.textContent = '📋 CSV copied (fallback).';
+            }
+        }
+
+        // clear both areas and status
+        function clearAll() {
+            inputArea.value = '';
+            outputArea.value = '';
+            statusDiv.textContent = '🧹 Cleared.';
+        }
+
+        // ----- attach events -----
+        generateBtn.addEventListener('click', generateCSV);
+        sampleBtn.addEventListener('click', loadSample);
+        copyBtn.addEventListener('click', copyCSV);
+        clearBtn.addEventListener('click', clearAll);
+
+        // optional: generate on Ctrl+Enter in input area
+        inputArea.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                generateCSV();
+            }
+        });
+
+        // initial status
+        statusDiv.textContent = 'Ready. Paste text or load a sample.';
+    })();
+</script>
+</body>
+</html>
