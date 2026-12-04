@@ -9,18 +9,18 @@
     --surface: #10181c;
     --surface-hover: #172126;
 
-    --accent: #fa6b35;
-    --accent-hover: #ff7d4d;
+    --accent: #413bf5;
+    --accent-hover: #60a5fa;
 
     --text: #f1f1f1;
     --text-secondary: #a0a0b0;
 
-    --border: rgba(250, 107, 53, 0.15);
-    --border-light: rgba(255, 255, 255, 0.1);
-    --accent-glow: rgba(250, 107, 53, 0.35);
+    --border: rgba(59, 130, 246, 0.3);
+    --border-light: rgba(59, 130, 246, 0.25);
+    --accent-glow:  rgba(59, 130, 246, 0.28);
 
-    --left-gradient: #fa6b35;
-    --right-gradient: #ff8a5c;
+    --left-gradient: #413bf5;
+    --right-gradient: #60a5fa;
 
     --button-text: white;
     
@@ -33,7 +33,7 @@
 
     /* Added for full consistency across all components */
     --text-primary: #f1f1f1;
-    --accent-primary: #fa6b35;
+    --accent-primary: #413bf5;
     --bg-primary: #070f12;
     --bg-secondary: #070f12;
 

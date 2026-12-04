@@ -1,5 +1,5 @@
-const APP_VERSION = "2026.11.1";
-const BETA_VERSION = "0";
+const APP_VERSION = "2026.12.1";
+const BETA_VERSION = "1";
 const DEVELOPER = "Catman2608";
 
 // Expose for Python version check via evaluate_js
@@ -86,9 +86,6 @@ async function detectRoblox() {
     }
     try {
         const info = await api.detect_roblox();
-        if (info && typeof info.left !== "undefined") {
-            setStatus(`Roblox: left=${info.left}, top=${info.top}, width=${info.width}, height=${info.height}`);
-        }
     } catch (e) {
         setStatus("Error detecting Roblox window");
         console.error(e);
@@ -133,7 +130,7 @@ function applyHotkey(key, value) {
 window.applyHotkey = applyHotkey;
 
 function syncHotkeyButtons() {
-    ["start_key", "area_selector_key", "stop_key"].forEach((key) => {
+    ["start_key", "area_selector_key", "stop_key", "screenshot_key"].forEach((key) => {
         const input = document.getElementById(key);
         if (input) {
             applyHotkey(key, input.value);
@@ -143,13 +140,43 @@ function syncHotkeyButtons() {
 
 function setStatus(message) {
     const status = document.getElementById("status_label");
-
     if (!status) {
         return;
     }
 
     status.textContent = message;
 }
+
+function updateSessionReport(caught, lost, rate, timeStr) {
+    const c = document.getElementById("session-caught");
+    const l = document.getElementById("session-lost");
+    const r = document.getElementById("session-rate");
+    const t = document.getElementById("session-time");
+    if (c) c.textContent = String(caught);
+    if (l) l.textContent = String(lost);
+    if (r) r.textContent = rate;
+    if (t) t.textContent = timeStr;
+}
+window.updateSessionReport = updateSessionReport;
+
+function showSessionErrors(errors) {
+    const box = document.getElementById("session-errors");
+    if (!box) return;
+    const list = Array.isArray(errors) ? errors.filter(Boolean) : [];
+    if (list.length === 0) {
+        box.hidden = true;
+        box.innerHTML = "";
+        return;
+    }
+    const items = list.map(function (msg) {
+        const div = document.createElement("div");
+        div.textContent = String(msg);
+        return "<li>" + div.innerHTML + "</li>";
+    }).join("");
+    box.innerHTML = '<div class="session-errors-title">Errors (' + list.length + ')</div><ul>' + items + '</ul>';
+    box.hidden = false;
+}
+window.showSessionErrors = showSessionErrors;
 
 function isRangeControl(element) {
     return Boolean(element) && (element.type === "range" || element.classList.contains("range-input"));
@@ -450,6 +477,16 @@ function applySettings(settings, replace) {
         applyingSettings = false;
     }
 
+    // Enable or disable the custom menu bar based on Efficiency Mode.
+    // ON (checked) = default native title bar → hide custom bar
+    // OFF (unchecked) = frameless window → show custom bar
+    // Changing Efficiency Mode requires a restart (window frameless flag is set at creation).
+    const title_bar = document.getElementById("title_bar");
+    const efficiencyMode = document.getElementById("efficiency_mode");
+    if (title_bar && efficiencyMode) {
+        title_bar.style.display = efficiencyMode.checked ? "none" : "flex";
+    }
+
     syncHotkeyButtons();
     updateColorPreviews();
     updateAccentColor();
@@ -698,7 +735,7 @@ async function loadSettings(configName) {
 }
 
 function updateCastingMode() {
-    const mode = (document.getElementById("casting_mode") || {}).value || "normal";
+    const mode = (document.getElementById("casting_mode") || {}).value || "default";
     const isPerfect = mode === "perfect";
     const colorPanel = document.getElementById("cast-color-options");
     const normalPanel = document.getElementById("normal-cast-card");
@@ -726,9 +763,9 @@ function updateShakeMode() {
 
 function updateFishingVisibility() {
     const fishingMode = (document.getElementById("fishing_mode") || {}).value || "color";
-    const profile = (document.getElementById("special_rod") || {}).value || "normal";
+    const profile = (document.getElementById("special_rod") || {}).value || "default";
     const isLine = fishingMode === "line";
-    const isPinion = profile === "notes";
+    const isPinion = profile === "pinion";
 
     const bar = document.getElementById("bar-colors-container");
     const arrow = document.getElementById("arrow-colors-container");
@@ -745,18 +782,37 @@ function updateFishingVisibility() {
     if (fish) fish.hidden = isLine;
     if (pinion) pinion.hidden = !isPinion;
     if (tranquilityColors) tranquilityColors.hidden = profile !== "tranquility";
+
+    if (typeof updateSpecialRods === "function") updateSpecialRods();
 }
 
 function updateSpecialRods() {
-    const profile = (document.getElementById("special_rod") || {}).value || "normal";
+    const profile = (document.getElementById("special_rod") || {}).value || "default";
+    const fishingMode = (document.getElementById("fishing_mode") || {}).value || "color";
     const panel = document.getElementById("special-rods-panel");
-    const settings = document.querySelectorAll(".special-rod-setting");
     let anyVisible = false;
-    settings.forEach((el) => {
+
+    // Special rod profile settings
+    document.querySelectorAll(".special-rod-setting").forEach((el) => {
         const match = el.dataset.profile === profile;
         el.hidden = !match;
         if (match) anyVisible = true;
     });
+
+    // Line mode settings
+    document.querySelectorAll(".line-mode-setting").forEach((el) => {
+        const match = fishingMode === "line";
+        el.hidden = !match;
+        if (match) anyVisible = true;
+    });
+
+    // YOLO mode settings
+    document.querySelectorAll(".yolo-mode-setting").forEach((el) => {
+        const match = fishingMode === "yolo";
+        el.hidden = !match;
+        if (match) anyVisible = true;
+    });
+
     if (panel) panel.hidden = !anyVisible;
 }
 
@@ -793,7 +849,32 @@ document.addEventListener("DOMContentLoaded", () => {
             await refreshConfigs(selectedConfigName());
         });
     }
+
+    // Efficiency Mode requires a restart to change the window title bar style.
+    // The visual of the custom bar is applied only on load (matching the current window mode).
+    const efficiencyInput = document.getElementById("efficiency_mode");
+    if (efficiencyInput) {
+        efficiencyInput.addEventListener("change", async () => {
+            if (typeof applyingSettings !== "undefined" && applyingSettings) {
+                return;
+            }
+            try {
+                await saveSettings();
+            } catch (e) {
+                console.error("Failed to save Efficiency Mode", e);
+            }
+            showUpdateBanner({
+                title: "Restart Required",
+                notice: "Efficiency Mode changes whether the custom or default title bar is used. Please restart Solar Fishing for the change to take effect.",
+                buttons: [{ label: "OK", class: "btn-primary", onClick: () => {} }]
+            });
+        });
+    }
 });
+
+async function downloadYOLOModels() {
+    await pywebview.api.auto_download_yolo_model();
+}
 
 async function testLogging() {
     await pywebview.api.test_logging();
@@ -1227,9 +1308,9 @@ function updateAccentColor() {
         accentColor = normalizedArrow;
     } else {
         // Ultimate fallback
-        leftGradient = "#fa6b35";
-        rightGradient = "#fa6b35";
-        accentColor = "#fa6b35";
+        leftGradient = "#413bf5";
+        rightGradient = "#413bf5";
+        accentColor = "#413bf5";
     }
 
     // Apply CSS variables
@@ -1491,18 +1572,17 @@ function isColorSetting(key) {
     return k.includes("color") || k.includes("tolerance");
 }
 
-// Settings that survive a Reset Settings action
-const SURVIVE_RESET_KEYS = [
-    "minigame_scan_delay"
-];
-
+// Settings that survive a Reset Settings action:
+// any color, tolerance (including color counts), or scan delay
 function survivesReset(key) {
     if (!key) return false;
     const k = String(key).toLowerCase();
-    // Explicit list
-    if (SURVIVE_RESET_KEYS.includes(k)) return true;
-    // All bar color / tolerance / count entries
-    if (k.startsWith("bar_color") || k.startsWith("bar_tolerance") || k === "bar_color_count") {
+    // All color / tolerance / count entries (bar, arrow, fish, cast, shake, friends, etc.)
+    if (k.includes("color") || k.includes("tolerance")) {
+        return true;
+    }
+    // All scan delay settings (cast, shake, minigame, etc.)
+    if (k.includes("scan_delay")) {
         return true;
     }
     return false;
@@ -1675,7 +1755,7 @@ async function resetSettings() {
     const name = selectedConfigName();
     showUpdateBanner({
         title: "Reset Settings",
-        notice: `Reset all settings for "${name}" to defaults? Bar colors and minigame scan delay will be kept.`,
+        notice: `Reset all settings for "${name}" to defaults? Colors, tolerances, and scan delays will be kept.`,
         buttons: [
             { label: "Cancel", class: "btn-ghost", onClick: () => {} },
             {
@@ -1683,7 +1763,9 @@ async function resetSettings() {
                 class: "btn-primary",
                 onClick: async () => {
                     try {
-                        // Preserve settings that survive a reset (bar colors + minigame scan delay)
+                        // 1. Capture preserved settings BEFORE resetting.
+                        //    collectSettings() reads live DOM (including dynamically
+                        //    added bar_color_2, bar_color_3 ... entries).
                         const current = collectSettings();
                         const preserved = {};
                         Object.entries(current).forEach(([key, value]) => {
@@ -1692,18 +1774,22 @@ async function resetSettings() {
                             }
                         });
 
-                        // Reset everything to HTML defaults
+                        // 2. Reset everything to HTML defaults.
                         resetFieldsToDefaults();
 
-                        // Re-apply preserved settings
+                        // 3. Rebuild color groups from the PRESERVED counts so the
+                        //    dynamic inputs (bar_color_2 etc.) exist again BEFORE
+                        //    applySettings tries to populate them.
+                        if (typeof ensureAllColorGroups === "function") {
+                            ensureAllColorGroups(preserved);
+                        }
+
+                        // 4. Apply preserved values onto the freshly built inputs.
                         if (Object.keys(preserved).length) {
                             applySettings(preserved, false);
                         }
 
-                        // Make sure color groups rebuild correctly
-                        if (typeof ensureAllColorGroups === "function") {
-                            ensureAllColorGroups(collectSettings());
-                        }
+                        // 5. Refresh previews and accent color.
                         if (typeof updateColorPreviews === "function") {
                             updateColorPreviews();
                         }
@@ -1712,7 +1798,7 @@ async function resetSettings() {
                         }
 
                         await saveSettings(name);
-                        setStatus("Settings reset (bar colors + scan delay kept): " + name);
+                        setStatus("Settings reset (colors, tolerances + scan delays kept): " + name);
                     } catch (error) {
                         console.error(error);
                         showUpdateBanner({
